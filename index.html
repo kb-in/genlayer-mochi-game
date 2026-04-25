@@ -1,993 +1,166 @@
 <!DOCTYPE html>
-
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mochi's GenLayer Jump — GenLayer Mini-Game</title>
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap');
+<title>Mochi Fullscreen Game</title>
 
+<style>
 :root {
-–cyan: #00e5ff;
-–purple: #b24bff;
-–magenta: #ff2d9b;
-–dark: #050a14;
-–darker: #020608;
-–glow-cyan: 0 0 20px #00e5ff88, 0 0 40px #00e5ff44;
-–glow-purple: 0 0 20px #b24bff88, 0 0 40px #b24bff44;
+  --cyan: #00e5ff;
+  --dark: #050a14;
 }
 
-- { margin: 0; padding: 0; box-sizing: border-box; }
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
 
 body {
-background: var(–dark);
-font-family: ‘Exo 2’, sans-serif;
-color: #fff;
-overflow: hidden;
-height: 100vh;
-display: flex;
-flex-direction: column;
-align-items: center;
-justify-content: center;
+  background: var(--dark);
+  overflow: hidden;
+  font-family: Arial, sans-serif;
 }
 
-/* Animated grid background */
-body::before {
-content: ‘’;
-position: fixed;
-inset: 0;
-background:
-linear-gradient(rgba(0,229,255,0.04) 1px, transparent 1px),
-linear-gradient(90deg, rgba(0,229,255,0.04) 1px, transparent 1px);
-background-size: 40px 40px;
-animation: gridMove 20s linear infinite;
-pointer-events: none;
-}
-@keyframes gridMove { to { background-position: 0 40px, 40px 0; } }
-
-/* Scanlines */
-body::after {
-content: ‘’;
-position: fixed;
-inset: 0;
-background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.15) 2px, rgba(0,0,0,0.15) 4px);
-pointer-events: none;
-z-index: 100;
-}
-
-#game-wrapper {
-position: relative;
-width: 800px;
-max-width: 98vw;
-}
-
-/* Header */
-.header {
-display: flex;
-align-items: center;
-justify-content: space-between;
-padding: 0 4px 12px;
-}
-.logo-area {
-display: flex;
-align-items: center;
-gap: 10px;
-}
-.logo-icon {
-width: 36px; height: 36px;
-filter: drop-shadow(var(–glow-cyan));
-}
-.logo-text {
-font-family: ‘Orbitron’, monospace;
-font-weight: 900;
-font-size: 1.1rem;
-background: linear-gradient(90deg, var(–cyan), var(–purple));
--webkit-background-clip: text;
--webkit-text-fill-color: transparent;
-letter-spacing: 2px;
-}
-.score-display {
-font-family: ‘Orbitron’, monospace;
-font-size: 0.85rem;
-color: var(–cyan);
-text-shadow: var(–glow-cyan);
-letter-spacing: 1px;
-}
-
-/* Canvas container */
-#canvas-container {
-position: relative;
-border: 1px solid rgba(0,229,255,0.25);
-border-radius: 8px;
-overflow: hidden;
-box-shadow: 0 0 40px rgba(0,229,255,0.15), inset 0 0 40px rgba(0,0,0,0.5);
-}
-
+/* Fullscreen canvas */
 canvas {
-display: block;
-background: var(–darker);
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  background: black;
 }
 
-/* Overlay screens */
-.overlay {
-position: absolute;
-inset: 0;
-display: flex;
-flex-direction: column;
-align-items: center;
-justify-content: center;
-background: rgba(2,6,8,0.88);
-backdrop-filter: blur(4px);
-z-index: 10;
-gap: 18px;
-transition: opacity 0.3s;
-}
-.overlay.hidden { display: none; }
-
-.overlay-title {
-font-family: ‘Orbitron’, monospace;
-font-weight: 900;
-font-size: 2.4rem;
-background: linear-gradient(135deg, var(–cyan), var(–purple), var(–magenta));
--webkit-background-clip: text;
--webkit-text-fill-color: transparent;
-text-align: center;
-line-height: 1.1;
-filter: drop-shadow(0 0 15px rgba(0,229,255,0.4));
-}
-.overlay-sub {
-font-size: 0.95rem;
-color: rgba(255,255,255,0.6);
-text-align: center;
-max-width: 360px;
-line-height: 1.6;
-}
-.overlay-score-big {
-font-family: ‘Orbitron’, monospace;
-font-size: 3rem;
-font-weight: 900;
-color: var(–cyan);
-text-shadow: var(–glow-cyan);
-}
-.overlay-label {
-font-family: ‘Orbitron’, monospace;
-font-size: 0.7rem;
-letter-spacing: 3px;
-color: rgba(255,255,255,0.4);
-text-transform: uppercase;
+/* UI */
+#ui {
+  position: fixed;
+  top: 10px;
+  left: 20px;
+  color: var(--cyan);
+  font-size: 18px;
+  z-index: 10;
 }
 
-/* Mochi SVG in overlay */
-.mochi-overlay {
-width: 110px;
-animation: mochiFloat 2s ease-in-out infinite;
-filter: drop-shadow(0 0 20px rgba(178,75,255,0.5));
-}
-@keyframes mochiFloat {
-0%, 100% { transform: translateY(0) rotate(-3deg); }
-50% { transform: translateY(-12px) rotate(3deg); }
-}
-
-/* Buttons */
-.btn {
-font-family: ‘Orbitron’, monospace;
-font-size: 0.85rem;
-font-weight: 700;
-letter-spacing: 2px;
-padding: 14px 42px;
-background: transparent;
-border: 2px solid var(–cyan);
-color: var(–cyan);
-border-radius: 4px;
-cursor: pointer;
-text-transform: uppercase;
-position: relative;
-overflow: hidden;
-transition: all 0.2s;
-}
-.btn::before {
-content: ‘’;
-position: absolute;
-inset: 0;
-background: var(–cyan);
-opacity: 0;
-transition: opacity 0.2s;
-}
-.btn:hover { color: var(–dark); text-shadow: none; box-shadow: var(–glow-cyan); }
-.btn:hover::before { opacity: 1; }
-.btn span { position: relative; z-index: 1; }
-
-/* Controls hint */
-.controls-hint {
-display: flex;
-gap: 24px;
-margin-top: 2px;
-}
-.ctrl {
-display: flex;
-align-items: center;
-gap: 7px;
-font-size: 0.78rem;
-color: rgba(255,255,255,0.5);
-}
-.key {
-background: rgba(0,229,255,0.1);
-border: 1px solid rgba(0,229,255,0.3);
-border-radius: 4px;
-padding: 3px 8px;
-font-family: ‘Orbitron’, monospace;
-font-size: 0.65rem;
-color: var(–cyan);
+#overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  color: white;
+  z-index: 20;
 }
 
-/* HUD */
-.hud {
-display: flex;
-justify-content: space-between;
-padding: 10px 4px 0;
-font-family: ‘Orbitron’, monospace;
-font-size: 0.72rem;
-color: rgba(255,255,255,0.5);
-letter-spacing: 1px;
-}
-.hud span { color: var(–cyan); }
-
-/* Level badge */
-#level-badge {
-position: absolute;
-top: 12px; right: 14px;
-background: rgba(178,75,255,0.15);
-border: 1px solid rgba(178,75,255,0.4);
-border-radius: 4px;
-padding: 4px 10px;
-font-family: ‘Orbitron’, monospace;
-font-size: 0.65rem;
-color: var(–purple);
-letter-spacing: 1px;
-z-index: 5;
-}
-
-/* Combo popup */
-#combo-popup {
-position: absolute;
-top: 50px;
-left: 50%;
-transform: translateX(-50%);
-font-family: ‘Orbitron’, monospace;
-font-weight: 900;
-font-size: 1.5rem;
-color: var(–magenta);
-text-shadow: 0 0 20px var(–magenta);
-pointer-events: none;
-opacity: 0;
-z-index: 6;
-transition: opacity 0.3s;
+button {
+  padding: 12px 24px;
+  margin-top: 20px;
+  border: none;
+  cursor: pointer;
+  background: var(--cyan);
+  color: black;
+  font-weight: bold;
 }
 </style>
-
 </head>
+
 <body>
 
-<div id="game-wrapper">
-  <div class="header">
-    <div class="logo-area">
-      <!-- GenLayer logo SVG -->
-      <svg class="logo-icon" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M50 5 L5 90 L30 90 L50 55 L70 90 L95 90 Z" fill="url(#lg1)"/>
-        <path d="M50 20 L42 45 L50 35 L58 45 Z" fill="url(#lg2)"/>
-        <path d="M38 55 L26 75 L50 60 L74 75 L62 55 L50 65 Z" fill="url(#lg2)"/>
-        <defs>
-          <linearGradient id="lg1" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#00e5ff"/>
-            <stop offset="100%" stop-color="#b24bff"/>
-          </linearGradient>
-          <linearGradient id="lg2" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#050a14"/>
-            <stop offset="100%" stop-color="#050a14"/>
-          </linearGradient>
-        </defs>
-      </svg>
-      <span class="logo-text">GENLAYER</span>
-    </div>
-    <div class="score-display">SCORE: <span id="header-score">0</span></div>
-  </div>
+<div id="ui">Score: <span id="score">0</span></div>
 
-  <div id="canvas-container">
-    <canvas id="gameCanvas" width="800" height="380"></canvas>
-    <div id="level-badge">LEVEL <span id="level-num">1</span></div>
-    <div id="combo-popup"></div>
+<canvas id="gameCanvas"></canvas>
 
-```
-<!-- Start screen -->
-<div class="overlay" id="start-screen">
-  <svg class="mochi-overlay" viewBox="0 0 200 260" xmlns="http://www.w3.org/2000/svg">
-    <!-- Body -->
-    <ellipse cx="100" cy="200" rx="55" ry="48" fill="#e8eaee"/>
-    <!-- Legs -->
-    <ellipse cx="74" cy="242" rx="18" ry="12" fill="#d0d3db"/>
-    <ellipse cx="126" cy="242" rx="18" ry="12" fill="#d0d3db"/>
-    <!-- Arm -->
-    <ellipse cx="158" cy="195" rx="14" ry="22" fill="#5a5d6e" transform="rotate(20 158 195)"/>
-    <circle cx="166" cy="213" r="13" fill="#4a4d5e"/>
-    <circle cx="163" cy="208" r="4" fill="#00e5ff"/>
-    <circle cx="171" cy="214" r="4" fill="#00e5ff"/>
-    <circle cx="163" cy="220" r="4" fill="#00e5ff"/>
-    <!-- Left arm -->
-    <ellipse cx="42" cy="195" rx="14" ry="22" fill="#5a5d6e" transform="rotate(-20 42 195)"/>
-    <!-- Body logo -->
-    <path d="M100 160 L85 195 L93 195 L100 180 L107 195 L115 195 Z" fill="#b24bff" opacity="0.9"/>
-    <path d="M100 172 L95 182 L100 178 L105 182 Z" fill="#050a14"/>
-    <!-- Helmet -->
-    <circle cx="100" cy="120" r="68" fill="white"/>
-    <circle cx="100" cy="120" r="60" fill="#0a1520"/>
-    <!-- Ears -->
-    <path d="M52 65 L38 30 L70 58 Z" fill="#cc66ff"/>
-    <path d="M148 65 L162 30 L130 58 Z" fill="#cc66ff"/>
-    <path d="M52 65 L44 42 L65 60 Z" fill="#e8aaff"/>
-    <path d="M148 65 L156 42 L135 60 Z" fill="#e8aaff"/>
-    <!-- Helmet rim -->
-    <circle cx="100" cy="120" r="68" fill="none" stroke="#c0c4cc" stroke-width="4"/>
-    <!-- Face glow eyes -->
-    <path d="M70 110 L85 100 L95 110 L85 120 Z" fill="#00e5ff" opacity="0.9"/>
-    <path d="M105 110 L115 100 L130 110 L115 120 Z" fill="#00e5ff" opacity="0.9"/>
-    <!-- Eye grid lines -->
-    <line x1="70" y1="110" x2="95" y2="110" stroke="#050a14" stroke-width="1" opacity="0.4"/>
-    <line x1="79" y1="101" x2="79" y2="119" stroke="#050a14" stroke-width="1" opacity="0.4"/>
-    <line x1="86" y1="101" x2="86" y2="119" stroke="#050a14" stroke-width="1" opacity="0.4"/>
-    <line x1="105" y1="110" x2="130" y2="110" stroke="#050a14" stroke-width="1" opacity="0.4"/>
-    <line x1="115" y1="101" x2="115" y2="119" stroke="#050a14" stroke-width="1" opacity="0.4"/>
-    <line x1="122" y1="101" x2="122" y2="119" stroke="#050a14" stroke-width="1" opacity="0.4"/>
-    <!-- Mouth -->
-    <path d="M85 133 Q100 148 115 133" stroke="#00e5ff" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <!-- Logo on helmet -->
-    <path d="M100 68 L88 90 L93 90 L100 80 L107 90 L112 90 Z" fill="#00e5ff" opacity="0.85"/>
-    <path d="M100 74 L96 82 L100 79 L104 82 Z" fill="#0a1520"/>
-  </svg>
-  <div class="overlay-title">MOCHI'S<br>BLOCK DASH</div>
-  <div class="overlay-sub">Help Mochi collect GenLayer tokens while dodging obstacles across the blockchain!</div>
-  <div class="controls-hint">
-    <div class="ctrl"><span class="key">SPACE</span> or <span class="key">↑</span> Jump</div>
-    <div class="ctrl"><span class="key">↓</span> Slide</div>
-    <div class="ctrl"><span class="key">TAP</span> Mobile</div>
-  </div>
-  <button class="btn" onclick="startGame()"><span>▶ LAUNCH MOCHI</span></button>
-</div>
-
-<!-- Game over screen -->
-<div class="overlay hidden" id="gameover-screen">
-  <div class="overlay-label">MISSION FAILED</div>
-  <div class="overlay-title">MOCHI<br>CRASHED!</div>
-  <div class="overlay-label">SCORE</div>
-  <div class="overlay-score-big" id="final-score">0</div>
-  <div class="overlay-label">BEST</div>
-  <div style="font-family:'Orbitron',monospace;font-size:1.2rem;color:var(--purple);text-shadow:var(--glow-purple)" id="best-score-display">0</div>
-  <button class="btn" onclick="startGame()"><span>↺ RETRY</span></button>
-</div>
-```
-
-  </div>
-
-  <div class="hud">
-    <div>DISTANCE: <span id="distance-display">0m</span></div>
-    <div>TOKENS: <span id="token-display">0</span></div>
-    <div>BEST: <span id="best-display">0</span></div>
-  </div>
+<div id="overlay">
+  <h1>🐾 Mochi Game</h1>
+  <p>Press SPACE to jump</p>
+  <button onclick="startGame()">Start Game</button>
 </div>
 
 <script>
-const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
-const W = canvas.width, H = canvas.height;
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
 
-// State
-let gameRunning = false, gameOver = false;
-let score = 0, bestScore = 0, distance = 0, tokens = 0, combo = 0;
-let frame = 0, speed = 4, level = 1;
-let lastTime = 0, animFrame;
+let W, H;
 
-// Mochi
-const mochi = {
-  x: 110, y: H - 110,
-  w: 54, h: 72,
-  vy: 0, onGround: true,
-  sliding: false, invincible: 0,
-  jumpCount: 0,
-  trail: []
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  W = canvas.width;
+  H = canvas.height;
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+// Player
+const player = {
+  x: 100,
+  y: 0,
+  w: 40,
+  h: 40,
+  vy: 0
 };
-const GROUND = H - 90;
-const GRAVITY = 0.55;
-const JUMP_FORCE = -13;
 
-// Obstacles & tokens
-let obstacles = [], tokenCoins = [], particles = [], bgObjects = [];
+let gravity = 0.6;
+let running = false;
+let score = 0;
 
-// Parallax BG layers
-let bgLayers = [
-  { x: 0, speed: 0.3, items: [] },
-  { x: 0, speed: 0.7, items: [] },
-  { x: 0, speed: 1.2, items: [] }
-];
+function getGround() {
+  return H - 80;
+}
 
-function initBG() {
-  // City silhouettes for layer 1
-  bgLayers[0].items = [];
-  for (let i = 0; i < 8; i++) {
-    bgLayers[0].items.push({ x: i * 120 + Math.random() * 60, h: 40 + Math.random() * 80, w: 30 + Math.random() * 50 });
+function startGame() {
+  document.getElementById("overlay").style.display = "none";
+  running = true;
+  score = 0;
+  player.y = getGround();
+  gameLoop();
+}
+
+function jump() {
+  if (player.y >= getGround()) {
+    player.vy = -12;
   }
 }
 
-function drawBG() {
-  // Sky gradient
-  let sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, '#020608');
-  sky.addColorStop(0.6, '#060d18');
-  sky.addColorStop(1, '#0a1520');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
-
-  // Stars
-  ctx.fillStyle = 'rgba(255,255,255,0.6)';
-  for (let s of starField) {
-    ctx.fillRect(s.x, s.y, s.size, s.size);
-  }
-
-  // Distant city silhouettes
-  ctx.fillStyle = 'rgba(0,229,255,0.04)';
-  for (let b of bgLayers[0].items) {
-    let bx = ((b.x - bgLayers[0].x * 0.3) % (W + 100) + W + 100) % (W + 100) - 50;
-    ctx.fillRect(bx, GROUND - b.h, b.w, b.h);
-  }
-
-  // Ground
-  let grd = ctx.createLinearGradient(0, GROUND, 0, H);
-  grd.addColorStop(0, 'rgba(0,229,255,0.15)');
-  grd.addColorStop(0.2, 'rgba(0,229,255,0.04)');
-  grd.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = grd;
-  ctx.fillRect(0, GROUND, W, H - GROUND);
-
-  // Ground line
-  ctx.strokeStyle = 'rgba(0,229,255,0.5)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(0, GROUND);
-  ctx.lineTo(W, GROUND);
-  ctx.stroke();
-
-  // Ground grid lines (moving)
-  ctx.strokeStyle = 'rgba(0,229,255,0.12)';
-  ctx.lineWidth = 0.8;
-  let gridOff = (frame * speed * 0.5) % 60;
-  for (let i = 0; i < W / 30 + 2; i++) {
-    let gx = i * 30 - gridOff;
-    ctx.beginPath();
-    ctx.moveTo(gx, GROUND);
-    ctx.lineTo(gx - 20, H);
-    ctx.stroke();
-  }
-}
-
-// Star field
-let starField = [];
-for (let i = 0; i < 80; i++) {
-  starField.push({ x: Math.random() * W, y: Math.random() * (H * 0.55), size: Math.random() * 1.5 + 0.3 });
-}
-
-function drawMochi() {
-  let mx = mochi.x, my = mochi.y;
-  ctx.save();
-
-  // Invincibility flash
-  if (mochi.invincible > 0 && Math.floor(mochi.invincible / 4) % 2 === 0) {
-    ctx.globalAlpha = 0.4;
-  }
-
-  // Trail
-  for (let i = mochi.trail.length - 1; i >= 0; i--) {
-    let t = mochi.trail[i];
-    ctx.globalAlpha = (i / mochi.trail.length) * 0.25;
-    ctx.fillStyle = '#b24bff';
-    ctx.fillRect(t.x - mochi.w/2, t.y - mochi.h, mochi.w, mochi.h);
-  }
-  ctx.globalAlpha = mochi.invincible > 0 && Math.floor(mochi.invincible / 4) % 2 === 0 ? 0.4 : 1;
-
-  let sw = mochi.w, sh = mochi.sliding ? mochi.h * 0.55 : mochi.h;
-  let sy = mochi.sliding ? my - sh * 0.55 : my - sh;
-
-  // Shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath();
-  ctx.ellipse(mx, GROUND + 4, 22, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Body
-  ctx.fillStyle = '#d8dce6';
-  roundRect(ctx, mx - sw/2, sy, sw, sh, 8);
-  ctx.fill();
-
-  // Legs
-  if (!mochi.sliding) {
-    let legAnim = Math.sin(frame * 0.35) * 5;
-    ctx.fillStyle = '#b0b4c0';
-    ctx.beginPath(); ctx.ellipse(mx - 12, my - 2 + legAnim, 8, 11, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(mx + 12, my - 2 - legAnim, 8, 11, 0, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // Body logo
-  ctx.fillStyle = '#b24bff';
-  ctx.beginPath();
-  ctx.moveTo(mx, sy + sh * 0.35);
-  ctx.lineTo(mx - 10, sy + sh * 0.75);
-  ctx.lineTo(mx - 5, sy + sh * 0.75);
-  ctx.lineTo(mx, sy + sh * 0.6);
-  ctx.lineTo(mx + 5, sy + sh * 0.75);
-  ctx.lineTo(mx + 10, sy + sh * 0.75);
-  ctx.closePath();
-  ctx.fill();
-
-  // Helmet
-  let hcx = mx, hcy = sy + sh * 0.28;
-  let hr = sw * 0.46;
-  ctx.fillStyle = 'white';
-  ctx.beginPath(); ctx.arc(hcx, hcy, hr + 3, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#0a1520';
-  ctx.beginPath(); ctx.arc(hcx, hcy, hr, 0, Math.PI * 2); ctx.fill();
-  // Helmet rim
-  ctx.strokeStyle = '#b0b4c0';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.arc(hcx, hcy, hr + 3, 0, Math.PI * 2); ctx.stroke();
-
-  // Ears
-  ctx.fillStyle = '#cc66ff';
-  ctx.beginPath(); ctx.moveTo(hcx - hr * 0.55, hcy - hr * 0.6); ctx.lineTo(hcx - hr * 0.9, hcy - hr * 1.3); ctx.lineTo(hcx - hr * 0.15, hcy - hr * 0.85); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(hcx + hr * 0.55, hcy - hr * 0.6); ctx.lineTo(hcx + hr * 0.9, hcy - hr * 1.3); ctx.lineTo(hcx + hr * 0.15, hcy - hr * 0.85); ctx.closePath(); ctx.fill();
-
-  // Eyes (glowing cyan diamonds)
-  let ew = hr * 0.35, eh = hr * 0.28;
-  drawDiamondEye(ctx, hcx - hr * 0.3, hcy - hr * 0.05, ew, eh);
-  drawDiamondEye(ctx, hcx + hr * 0.3, hcy - hr * 0.05, ew, eh);
-
-  // Smile
-  ctx.strokeStyle = '#00e5ff';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(hcx, hcy + hr * 0.2, hr * 0.3, 0.2, Math.PI - 0.2);
-  ctx.stroke();
-
-  // Top logo
-  ctx.fillStyle = '#00e5ff';
-  let lx = hcx, ly = hcy - hr * 0.55;
-  ctx.beginPath();
-  ctx.moveTo(lx, ly - 7); ctx.lineTo(lx - 6, ly + 4); ctx.lineTo(lx - 3, ly + 4);
-  ctx.lineTo(lx, ly); ctx.lineTo(lx + 3, ly + 4); ctx.lineTo(lx + 6, ly + 4);
-  ctx.closePath(); ctx.fill();
-
-  // Arm wave
-  ctx.fillStyle = '#5a5d6e';
-  let armAngle = mochi.onGround ? Math.sin(frame * 0.2) * 0.4 : -0.8;
-  ctx.save();
-  ctx.translate(mx + sw * 0.52, sy + sh * 0.4);
-  ctx.rotate(armAngle);
-  ctx.fillRect(-5, 0, 10, 20);
-  ctx.restore();
-
-  // Cyan paw
-  ctx.fillStyle = '#4a4d5e';
-  ctx.beginPath(); ctx.arc(mx + sw * 0.52 + 8, sy + sh * 0.4 + 22, 9, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#00e5ff';
-  for (let [dx, dy] of [[-4,-3],[0,-5],[4,-3]]) {
-    ctx.beginPath(); ctx.arc(mx + sw * 0.52 + 8 + dx, sy + sh * 0.4 + 22 + dy, 2.5, 0, Math.PI * 2); ctx.fill();
-  }
-
-  ctx.restore();
-}
-
-function drawDiamondEye(ctx, cx, cy, w, h) {
-  ctx.fillStyle = '#00e5ff';
-  ctx.shadowColor = '#00e5ff';
-  ctx.shadowBlur = 12;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - h);
-  ctx.lineTo(cx + w, cy);
-  ctx.lineTo(cx, cy + h);
-  ctx.lineTo(cx - w, cy);
-  ctx.closePath();
-  ctx.fill();
-  ctx.shadowBlur = 0;
-
-  // Grid pattern
-  ctx.strokeStyle = 'rgba(5,10,20,0.5)';
-  ctx.lineWidth = 0.8;
-  for (let i = 1; i < 3; i++) {
-    ctx.beginPath(); ctx.moveTo(cx - w + (2*w * i/3), cy - h); ctx.lineTo(cx - w + (2*w * i/3), cy + h); ctx.stroke();
-  }
-  ctx.beginPath(); ctx.moveTo(cx - w, cy); ctx.lineTo(cx + w, cy); ctx.stroke();
-}
-
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
-function spawnObstacle() {
-  let types = ['block', 'spike', 'drone', 'double'];
-  let type = types[Math.floor(Math.random() * (level < 2 ? 2 : types.length))];
-  let h, w, y, color;
-
-  switch(type) {
-    case 'block':
-      w = 36 + Math.random() * 24; h = 38 + Math.random() * 30;
-      y = GROUND - h; color = '#ff2d9b';
-      break;
-    case 'spike':
-      w = 22; h = 52; y = GROUND - h; color = '#ff6600';
-      break;
-    case 'drone':
-      w = 44; h = 26;
-      y = GROUND - 90 - Math.random() * 60; color = '#b24bff';
-      break;
-    case 'double':
-      // Two stacked blocks with gap
-      obstacles.push({ x: W + 20, y: GROUND - 42, w: 30, h: 42, type: 'block', color: '#ff2d9b' });
-      w = 30; h = 60; y = GROUND - 110; color = '#ff2d9b';
-      break;
-    default:
-      w = 36; h = 40; y = GROUND - 40; color = '#ff2d9b';
-  }
-  obstacles.push({ x: W + 20, y, w, h, type, color });
-}
-
-function spawnToken() {
-  let pattern = Math.floor(Math.random() * 3);
-  if (pattern === 0) {
-    // Line
-    for (let i = 0; i < 5; i++) tokenCoins.push({ x: W + 30 + i * 38, y: GROUND - 55 - Math.random() * 30 });
-  } else if (pattern === 1) {
-    // Arc
-    for (let i = 0; i < 5; i++) {
-      let a = (i / 4) * Math.PI;
-      tokenCoins.push({ x: W + 30 + i * 35, y: GROUND - 55 - Math.sin(a) * 50 });
-    }
-  } else {
-    // Single high
-    tokenCoins.push({ x: W + 30, y: GROUND - 100 - Math.random() * 40 });
-  }
-}
-
-function drawObstacle(o) {
-  ctx.save();
-  ctx.shadowColor = o.color;
-  ctx.shadowBlur = 15;
-
-  if (o.type === 'spike') {
-    ctx.fillStyle = o.color;
-    ctx.beginPath();
-    ctx.moveTo(o.x + o.w / 2, o.y);
-    ctx.lineTo(o.x + o.w, o.y + o.h);
-    ctx.lineTo(o.x, o.y + o.h);
-    ctx.closePath();
-    ctx.fill();
-    // Inner glow
-    ctx.fillStyle = 'rgba(255,255,255,0.15)';
-    ctx.beginPath();
-    ctx.moveTo(o.x + o.w / 2, o.y + 8);
-    ctx.lineTo(o.x + o.w * 0.75, o.y + o.h);
-    ctx.lineTo(o.x + o.w * 0.25, o.y + o.h);
-    ctx.closePath();
-    ctx.fill();
-  } else if (o.type === 'drone') {
-    // Flying drone
-    ctx.fillStyle = '#333a50';
-    roundRect(ctx, o.x, o.y, o.w, o.h, 6);
-    ctx.fill();
-    ctx.strokeStyle = o.color;
-    ctx.lineWidth = 2;
-    roundRect(ctx, o.x, o.y, o.w, o.h, 6);
-    ctx.stroke();
-    // Rotors
-    let rotAnim = (frame * 0.3) % (Math.PI * 2);
-    for (let [rx, ry] of [[o.x + 4, o.y - 8], [o.x + o.w - 4, o.y - 8]]) {
-      ctx.strokeStyle = o.color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(rx, ry, 10, 4 * Math.abs(Math.cos(rotAnim)), 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    // Eye
-    ctx.fillStyle = '#ff3300';
-    ctx.shadowColor = '#ff3300';
-    ctx.beginPath();
-    ctx.arc(o.x + o.w / 2, o.y + o.h / 2, 5, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    // Block
-    ctx.fillStyle = o.color + '22';
-    roundRect(ctx, o.x, o.y, o.w, o.h, 5);
-    ctx.fill();
-    ctx.strokeStyle = o.color;
-    ctx.lineWidth = 2;
-    roundRect(ctx, o.x, o.y, o.w, o.h, 5);
-    ctx.stroke();
-    // Circuit lines
-    ctx.strokeStyle = o.color + '66';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(o.x + 8, o.y + o.h / 2);
-    ctx.lineTo(o.x + o.w - 8, o.y + o.h / 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(o.x + o.w / 2, o.y + 8);
-    ctx.lineTo(o.x + o.w / 2, o.y + o.h - 8);
-    ctx.stroke();
-    // Corner dots
-    ctx.fillStyle = o.color;
-    for (let [cx, cy] of [[o.x + 6, o.y + 6], [o.x + o.w - 6, o.y + 6], [o.x + 6, o.y + o.h - 6], [o.x + o.w - 6, o.y + o.h - 6]]) {
-      ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-  ctx.restore();
-}
-
-function drawToken(t) {
-  let pulse = 0.85 + Math.sin(frame * 0.15 + t.x * 0.05) * 0.15;
-  ctx.save();
-  ctx.shadowColor = '#00e5ff';
-  ctx.shadowBlur = 18 * pulse;
-  // Outer ring
-  ctx.strokeStyle = '#00e5ff';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(t.x, t.y, 11 * pulse, 0, Math.PI * 2);
-  ctx.stroke();
-  // Fill
-  ctx.fillStyle = 'rgba(0,229,255,0.18)';
-  ctx.beginPath();
-  ctx.arc(t.x, t.y, 9 * pulse, 0, Math.PI * 2);
-  ctx.fill();
-  // GenLayer logo mini
-  ctx.fillStyle = '#00e5ff';
-  let s = 5 * pulse;
-  ctx.beginPath();
-  ctx.moveTo(t.x, t.y - s); ctx.lineTo(t.x - s * 0.7, t.y + s * 0.5);
-  ctx.lineTo(t.x - s * 0.3, t.y + s * 0.5); ctx.lineTo(t.x, t.y);
-  ctx.lineTo(t.x + s * 0.3, t.y + s * 0.5); ctx.lineTo(t.x + s * 0.7, t.y + s * 0.5);
-  ctx.closePath(); ctx.fill();
-  ctx.restore();
-}
-
-function drawParticles() {
-  for (let p of particles) {
-    ctx.save();
-    ctx.globalAlpha = p.life / p.maxLife;
-    ctx.fillStyle = p.color;
-    ctx.shadowColor = p.color;
-    ctx.shadowBlur = 8;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size * (p.life / p.maxLife), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-}
-
-function spawnParticles(x, y, color, n = 10) {
-  for (let i = 0; i < n; i++) {
-    let angle = (Math.random() * Math.PI * 2);
-    particles.push({
-      x, y, color,
-      vx: Math.cos(angle) * (Math.random() * 4 + 1),
-      vy: Math.sin(angle) * (Math.random() * 4 + 1) - 2,
-      size: Math.random() * 5 + 2,
-      life: 1, maxLife: 1,
-    });
-  }
-}
-
-function updateParticles() {
-  for (let p of particles) {
-    p.x += p.vx; p.y += p.vy; p.vy += 0.1;
-    p.life -= 0.035;
-  }
-  particles = particles.filter(p => p.life > 0);
-}
-
-function checkCollision(a, bx, by, bw, bh) {
-  let pad = 6;
-  let mh = mochi.sliding ? mochi.h * 0.55 : mochi.h;
-  let my = mochi.sliding ? mochi.y - mh * 0.55 : mochi.y - mh;
-  return (
-    a.x < bx + bw - pad &&
-    a.x + a.w > bx + pad &&
-    my < by + bh - pad &&
-    mochi.y > by + pad
-  );
-}
-
-let obstacleTimer = 0, tokenTimer = 0;
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Space") jump();
+});
 
 function update() {
-  frame++;
-  distance += speed * 0.05;
+  player.vy += gravity;
+  player.y += player.vy;
 
-  // Speed & level up
-  speed = 4 + Math.floor(distance / 80) * 0.35;
-  if (speed > 11) speed = 11;
-  let newLevel = Math.floor(distance / 100) + 1;
-  if (newLevel !== level) {
-    level = newLevel;
-    document.getElementById('level-num').textContent = level;
-    spawnParticles(W / 2, H / 2, '#b24bff', 30);
+  if (player.y > getGround()) {
+    player.y = getGround();
+    player.vy = 0;
   }
 
-  // Mochi physics
-  mochi.trail.push({ x: mochi.x, y: mochi.y });
-  if (mochi.trail.length > 6) mochi.trail.shift();
-
-  if (!mochi.onGround) {
-    mochi.vy += GRAVITY;
-  }
-  mochi.y += mochi.vy;
-
-  if (mochi.y >= GROUND) {
-    mochi.y = GROUND;
-    mochi.vy = 0;
-    mochi.onGround = true;
-    mochi.jumpCount = 0;
-    mochi.sliding = false;
-  }
-
-  if (mochi.invincible > 0) mochi.invincible--;
-
-  // Spawn
-  obstacleTimer++;
-  tokenTimer++;
-  let spawnInterval = Math.max(55, 110 - level * 6);
-  if (obstacleTimer > spawnInterval) { spawnObstacle(); obstacleTimer = 0; }
-  if (tokenTimer > 55) { spawnToken(); tokenTimer = 0; }
-
-  // Update obstacles
-  for (let o of obstacles) o.x -= speed;
-  obstacles = obstacles.filter(o => o.x > -100);
-
-  // Update tokens
-  for (let t of tokenCoins) t.x -= speed;
-  tokenCoins = tokenCoins.filter(t => t.x > -20);
-
-  updateParticles();
-
-  // Collision: obstacles
-  if (mochi.invincible === 0) {
-    for (let o of obstacles) {
-      let mh = mochi.sliding ? mochi.h * 0.55 : mochi.h;
-      let my = mochi.sliding ? mochi.y - mh * 0.55 : mochi.y - mh;
-      if (o.x < mochi.x + mochi.w/2 - 6 && o.x + o.w > mochi.x - mochi.w/2 + 6 &&
-          my < o.y + o.h - 6 && mochi.y > o.y + 6) {
-        spawnParticles(mochi.x, mochi.y - mochi.h/2, '#ff2d9b', 20);
-        endGame();
-        return;
-      }
-    }
-  }
-
-  // Collision: tokens
-  for (let i = tokenCoins.length - 1; i >= 0; i--) {
-    let t = tokenCoins[i];
-    if (Math.abs(t.x - mochi.x) < 22 && Math.abs(t.y - (mochi.y - mochi.h/2)) < 28) {
-      tokenCoins.splice(i, 1);
-      tokens++;
-      combo++;
-      score += 10 * Math.max(1, Math.floor(combo / 3));
-      spawnParticles(t.x, t.y, '#00e5ff', 8);
-      if (combo > 0 && combo % 5 === 0) showCombo(combo);
-      document.getElementById('header-score').textContent = score;
-      document.getElementById('token-display').textContent = tokens;
-    }
-  }
-
-  // Score from running
-  score += 0.05;
-  document.getElementById('header-score').textContent = Math.floor(score);
-  document.getElementById('distance-display').textContent = Math.floor(distance) + 'm';
-}
-
-function showCombo(n) {
-  let el = document.getElementById('combo-popup');
-  el.textContent = `🐾 ${n}x COMBO!`;
-  el.style.opacity = '1';
-  setTimeout(() => el.style.opacity = '0', 900);
+  score += 0.1;
+  document.getElementById("score").innerText = Math.floor(score);
 }
 
 function draw() {
   ctx.clearRect(0, 0, W, H);
-  drawBG();
-  drawParticles();
-  for (let o of obstacles) drawObstacle(o);
-  for (let t of tokenCoins) drawToken(t);
-  drawMochi();
+
+  // ground
+  ctx.fillStyle = "#00e5ff33";
+  ctx.fillRect(0, getGround(), W, H - getGround());
+
+  // player
+  ctx.fillStyle = "#00e5ff";
+  ctx.fillRect(player.x, player.y - player.h, player.w, player.h);
 }
 
-function gameLoop(ts) {
-  if (!gameRunning) return;
+function gameLoop() {
+  if (!running) return;
   update();
   draw();
-  animFrame = requestAnimationFrame(gameLoop);
-}
-
-function startGame() {
-  score = 0; distance = 0; tokens = 0; frame = 0; speed = 4; level = 1; combo = 0;
-  mochi.y = GROUND; mochi.vy = 0; mochi.onGround = true; mochi.sliding = false;
-  mochi.invincible = 0; mochi.trail = [];
-  obstacles = []; tokenCoins = []; particles = [];
-  obstacleTimer = 0; tokenTimer = 0;
-  document.getElementById('header-score').textContent = '0';
-  document.getElementById('distance-display').textContent = '0m';
-  document.getElementById('token-display').textContent = '0';
-  document.getElementById('level-num').textContent = '1';
-  document.getElementById('start-screen').classList.add('hidden');
-  document.getElementById('gameover-screen').classList.add('hidden');
-  initBG();
-  gameRunning = true;
   requestAnimationFrame(gameLoop);
 }
-
-function endGame() {
-  gameRunning = false;
-  if (score > bestScore) bestScore = score;
-  document.getElementById('final-score').textContent = Math.floor(score);
-  document.getElementById('best-score-display').textContent = Math.floor(bestScore);
-  document.getElementById('best-display').textContent = Math.floor(bestScore);
-  document.getElementById('gameover-screen').classList.remove('hidden');
-}
-
-function jump() {
-  if (!gameRunning) return;
-  if (mochi.jumpCount < 2) {
-    mochi.vy = JUMP_FORCE * (mochi.jumpCount === 0 ? 1 : 0.85);
-    mochi.onGround = false;
-    mochi.sliding = false;
-    mochi.jumpCount++;
-    spawnParticles(mochi.x, mochi.y, '#00e5ff', 5);
-  }
-}
-
-function slide() {
-  if (!gameRunning) return;
-  if (mochi.onGround && !mochi.sliding) {
-    mochi.sliding = true;
-    setTimeout(() => { mochi.sliding = false; }, 600);
-  }
-}
-
-// Controls
-document.addEventListener('keydown', e => {
-  if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); jump(); }
-  if (e.code === 'ArrowDown') { e.preventDefault(); slide(); }
-});
-
-// Touch
-let touchStartY = 0;
-canvas.addEventListener('touchstart', e => {
-  e.preventDefault();
-  touchStartY = e.touches[0].clientY;
-}, { passive: false });
-canvas.addEventListener('touchend', e => {
-  e.preventDefault();
-  let dy = e.changedTouches[0].clientY - touchStartY;
-  if (dy > 30) slide();
-  else jump();
-}, { passive: false });
-
-// Also click to jump
-canvas.addEventListener('click', () => { if (gameRunning) jump(); });
 </script>
 
 </body>
